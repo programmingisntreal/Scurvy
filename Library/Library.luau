@@ -63,6 +63,7 @@ local remove = table.remove
 local concat = table.concat
 
 local library = {
+	version = "scurvy-watermark-icon-text-v2",
 	directory = "Scurvy",
 	folders = {
 		"/fonts",
@@ -1777,7 +1778,8 @@ local config_holder
 
 			image = options.image or options.image_id,
 			image_properties = options.image_properties or options.image_label,
-			image_size = options.image_size or 16,
+			image_size = options.image_size or 20,
+			api_version = 2,
 		}
 
 		cfg.image_size = math.clamp(cfg.image_size, 8, 20)
@@ -1966,7 +1968,7 @@ local config_holder
 					watermark_image[property] = value
 				end
 
-				local side = cfg.image_size or 16
+				local side = cfg.image_size or 20
 
 				if requested_size and requested_size.X and requested_size.X.Offset > 0 then
 					side = requested_size.X.Offset
@@ -2002,6 +2004,26 @@ local config_holder
 				cfg.image = watermark_image.Image
 
 				apply_image_mode(true)
+
+				-- If a direct asset id cannot load (private/restricted), retry once
+				-- through the thumbnail CDN so the icon still shows.
+				local requested = watermark_image.Image
+				if requested:match("^rbxassetid://%d+") then
+					task.delay(2, function()
+						if watermark_image.Image ~= requested then
+							return
+						end
+
+						if watermark_image.IsLoaded then
+							return
+						end
+
+						local id = requested:match("%d+")
+
+						watermark_image.Image = ("rbxthumb://type=Asset&id=%s&w=420&h=420"):format(id)
+						cfg.image = watermark_image.Image
+					end)
+				end
 
 				return watermark_image
 			end
