@@ -63,7 +63,7 @@ local remove = table.remove
 local concat = table.concat
 
 local library = {
-	directory = "Flu",
+	directory = "Scurvy",
 	folders = {
 		"/fonts",
 		"/configs",
@@ -1325,7 +1325,7 @@ local config_holder
 			local window_size = dim2(0, 755, 0, 555)
 			local window_position = (properties and properties.position) or dim2(0, (camera.ViewportSize.X / 2) - (window_size.X.Offset / 2), 0, (camera.ViewportSize.Y / 2) - (window_size.Y.Offset / 2))
 			local main_window = library:panel({
-				name = properties and properties.name or "Flu | ",
+				name = properties and properties.name or "Scurvy | ",
 				size = window_size,
 				position = window_position,
 				image = "rbxassetid://98823308062942",
@@ -1514,10 +1514,10 @@ local config_holder
 			end)
 
 			window.watermark = library:watermark({
-				text = "Flu",
+				text = "Scurvy",
 				interval = 0.2,
 				update = function()
-					return ("Flu | %s fps | %s ms | %s | %s"):format(
+					return ("Scurvy | %s fps | %s ms | %s | %s"):format(
 						math.floor(watermark_fps),
 						math.floor(stats.Network.ServerStatsItem['Data Ping']:GetValue()),
 						time_string(),
@@ -1770,10 +1770,13 @@ local config_holder
 
 	function library:watermark(options)
 		local cfg = {
-			default = options.text or options.default or os.date('Flu | %b %d %Y | %H:%M'),
+			default = options.text or options.default or os.date('Scurvy | %b %d %Y | %H:%M'),
 			visible = options.visible ~= false,
 			interval = options.interval or 1,
 			update = options.update,
+
+			image = options.image or options.image_id,
+			image_properties = options.image_properties or options.image_label,
 		}
 
 		local watermark_outline = library:create("Frame", {
@@ -1820,19 +1823,33 @@ local config_holder
 				}
 			}) library:apply_theme(UIGradient, "contrast", "Color")
 
+			local watermark_image = library:create("ImageLabel", {
+				Parent = watermark_background,
+				Name = "",
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Size = dim2(1, 0, 1, 0),
+				Position = dim2(0, 0, 0, 0),
+				Visible = false,
+				ZIndex = 1,
+				Image = "",
+				ScaleType = Enum.ScaleType.Stretch,
+			})
+
 			local text = library:create("TextLabel", {
 				Parent = watermark_background,
 				Name = "",
 				FontFace = library.font,
 				TextColor3 = themes.preset.text,
 				BorderColor3 = rgb(0, 0, 0),
-				Text = "  Flu | Beta | Aug 29 2024 | 07:29:00  ",
+				Text = "  Scurvy | Beta | Aug 29 2024 | 07:29:00  ",
 				Size = dim2(0, 0, 1, 0),
 				BackgroundTransparency = 1,
 				Position = dim2(0, -1, 0, 1),
 				BorderSizePixel = 0,
 				AutomaticSize = Enum.AutomaticSize.X,
 				TextSize = 12,
+				ZIndex = 2,
 				BackgroundColor3 = rgb(255, 255, 255)
 			})
 
@@ -1898,6 +1915,52 @@ local config_holder
 
 			cfg.set_text = cfg.change_text
 
+			function cfg.set_image_label(properties)
+				properties = properties or {}
+
+				if type(properties) == "string" or type(properties) == "number" then
+					properties = {Image = properties}
+				end
+
+				for property, value in next, properties do
+					watermark_image[property] = value
+				end
+
+				watermark_image.Size = dim2(1, 0, 1, 0)
+				watermark_image.Position = dim2(0, 0, 0, 0)
+				watermark_image.Visible = watermark_image.Image ~= ""
+
+				return watermark_image
+			end
+
+			function cfg.set_image(image, properties)
+				if image == nil or image == false or image == "" then
+					watermark_image.Image = ""
+					watermark_image.Visible = false
+
+					return watermark_image
+				end
+
+				if type(image) == "number" then
+					image = "rbxassetid://" .. image
+				end
+
+				if properties then
+					cfg.set_image_label(properties)
+				end
+
+				watermark_image.Image = tostring(image)
+				watermark_image.Visible = true
+
+				return watermark_image
+			end
+
+			function cfg.remove_image()
+				return cfg.set_image(nil)
+			end
+
+			cfg.image_label = watermark_image
+
 			function cfg.set_visible(bool)
 				watermark_outline.Visible = bool
 			end
@@ -1908,6 +1971,12 @@ local config_holder
 				if options.text ~= nil then
 					cfg.default = options.text
 					cfg.change_text(options.text)
+				end
+
+				if options.image ~= nil or options.image_id ~= nil then
+					cfg.set_image(options.image ~= nil and options.image or options.image_id, options.image_properties or options.image_label)
+				elseif options.image_properties ~= nil or options.image_label ~= nil then
+					cfg.set_image_label(options.image_properties or options.image_label)
 				end
 
 				if options.visible ~= nil then
@@ -1937,6 +2006,14 @@ local config_holder
 				end
 
 				return cfg
+			end
+
+			if cfg.image_properties then
+				cfg.set_image_label(cfg.image_properties)
+			end
+
+			if cfg.image then
+				cfg.set_image(cfg.image)
 			end
 
 			cfg.change_text(cfg.default)
