@@ -1777,6 +1777,7 @@ local config_holder
 
 			image = options.image or options.image_id,
 			image_properties = options.image_properties or options.image_label,
+			image_size = options.image_size or 20,
 		}
 
 		local watermark_outline = library:create("Frame", {
@@ -1828,8 +1829,8 @@ local config_holder
 				Name = "",
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
-				Size = dim2(1, 0, 1, 0),
-				Position = dim2(0, 0, 0, 0),
+				Size = dim2(0, cfg.image_size, 0, cfg.image_size),
+				Position = dim2(0, (20 - cfg.image_size) / 2, 0, (20 - cfg.image_size) / 2),
 				Visible = false,
 				ZIndex = 1,
 				Image = "",
@@ -1915,6 +1916,20 @@ local config_holder
 
 			cfg.set_text = cfg.change_text
 
+			local function apply_image_mode(bool)
+				watermark_image.Visible = bool and watermark_image.Image ~= ""
+				text.Visible = not watermark_image.Visible
+				cfg.image_mode = watermark_image.Visible
+
+				if watermark_image.Visible then
+					watermark_outline.AutomaticSize = Enum.AutomaticSize.None
+					watermark_outline.Size = dim2(0, 24, 0, 24)
+				else
+					watermark_outline.AutomaticSize = Enum.AutomaticSize.X
+					watermark_outline.Size = dim2(0, 0, 0, 24)
+				end
+			end
+
 			function cfg.set_image_label(properties)
 				properties = properties or {}
 
@@ -1926,17 +1941,27 @@ local config_holder
 					watermark_image[property] = value
 				end
 
-				watermark_image.Size = dim2(1, 0, 1, 0)
-				watermark_image.Position = dim2(0, 0, 0, 0)
-				watermark_image.Visible = watermark_image.Image ~= ""
+				local side = cfg.image_size or 20
+
+				if properties.Size then
+					side = properties.Size.X.Offset > 0 and properties.Size.X.Offset or side
+				end
+
+				side = math.clamp(side, 1, 20)
+
+				local offset = (20 - side) / 2
+
+				watermark_image.Size = dim2(0, side, 0, side)
+				watermark_image.Position = dim2(0, offset, 0, offset)
+
+				apply_image_mode(watermark_image.Image ~= "")
 
 				return watermark_image
 			end
 
 			function cfg.set_image(image, properties)
 				if image == nil or image == false or image == "" then
-					watermark_image.Image = ""
-					watermark_image.Visible = false
+					cfg.remove_image()
 
 					return watermark_image
 				end
@@ -1945,21 +1970,36 @@ local config_holder
 					image = "rbxassetid://" .. image
 				end
 
-				if properties then
-					cfg.set_image_label(properties)
-				end
+				cfg.set_image_label(properties)
 
 				watermark_image.Image = tostring(image)
-				watermark_image.Visible = true
+				cfg.image = watermark_image.Image
+
+				apply_image_mode(true)
 
 				return watermark_image
 			end
 
 			function cfg.remove_image()
-				return cfg.set_image(nil)
+				watermark_image.Image = ""
+				watermark_image.Visible = false
+				cfg.image = nil
+				cfg.image_mode = false
+
+				text.Visible = true
+
+				watermark_outline.AutomaticSize = Enum.AutomaticSize.X
+				watermark_outline.Size = dim2(0, 0, 0, 24)
+
+				return cfg
 			end
 
 			cfg.image_label = watermark_image
+
+			function cfg.set_text(input)
+				cfg.remove_image()
+				cfg.change_text(input)
+			end
 
 			function cfg.set_visible(bool)
 				watermark_outline.Visible = bool
@@ -1970,7 +2010,7 @@ local config_holder
 
 				if options.text ~= nil then
 					cfg.default = options.text
-					cfg.change_text(options.text)
+					cfg.set_text(options.text)
 				end
 
 				if options.image ~= nil or options.image_id ~= nil then
@@ -2008,12 +2048,10 @@ local config_holder
 				return cfg
 			end
 
-			if cfg.image_properties then
-				cfg.set_image_label(cfg.image_properties)
-			end
-
 			if cfg.image then
-				cfg.set_image(cfg.image)
+				cfg.set_image(cfg.image, cfg.image_properties)
+			elseif cfg.image_properties then
+				cfg.set_image_label(cfg.image_properties)
 			end
 
 			cfg.change_text(cfg.default)
