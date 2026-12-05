@@ -2006,6 +2006,24 @@ local config_holder
 				return watermark_image
 			end
 
+			-- Loads the image through Roblox thumbnails. Works for private/restricted
+			-- assets that a plain rbxassetid:// cannot load.
+			function cfg.set_thumbnail(image, size)
+				local id = tostring(image or ""):match("%d+")
+
+				if not id then
+					cfg.remove_image()
+
+					return watermark_image
+				end
+
+				size = math.clamp(tonumber(size) or 150, 16, 420)
+
+				return cfg.set_image(("rbxthumb://type=Asset&id=%s&w=%d&h=%d"):format(id, size, size))
+			end
+
+			cfg.set_image_thumbnail = cfg.set_thumbnail
+
 			function cfg.remove_image()
 				watermark_image.Image = ""
 				watermark_image.Visible = false
@@ -2040,7 +2058,9 @@ local config_holder
 					cfg.set_text(options.text)
 				end
 
-				if options.image ~= nil or options.image_id ~= nil then
+				if options.thumbnail ~= nil or options.thumbnail_id ~= nil then
+					cfg.set_thumbnail(options.thumbnail or options.thumbnail_id, options.thumbnail_size)
+				elseif options.image ~= nil or options.image_id ~= nil then
 					cfg.set_image(options.image ~= nil and options.image or options.image_id, options.image_properties or options.image_label)
 				elseif options.image_properties ~= nil or options.image_label ~= nil then
 					cfg.set_image_label(options.image_properties or options.image_label)
