@@ -1777,8 +1777,11 @@ local config_holder
 
 			image = options.image or options.image_id,
 			image_properties = options.image_properties or options.image_label,
-			image_size = options.image_size or 20,
+			image_size = options.image_size or 16,
 		}
+
+		cfg.image_size = math.clamp(cfg.image_size, 8, 20)
+		local image_offset = 2 + cfg.image_size + 3
 
 		local watermark_outline = library:create("Frame", {
 			Parent = sgui,
@@ -1830,7 +1833,7 @@ local config_holder
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
 				Size = dim2(0, cfg.image_size, 0, cfg.image_size),
-				Position = dim2(0, (20 - cfg.image_size) / 2, 0, (20 - cfg.image_size) / 2),
+				Position = dim2(0, 2, 0, (20 - cfg.image_size) / 2),
 				Visible = false,
 				ZIndex = 1,
 				Image = "",
@@ -1911,23 +1914,43 @@ local config_holder
 			end
 
 			function cfg.change_text(input)
-				text.Text = "  ".. input .."  "
+				cfg.text = input
+
+				if cfg.image_mode then
+					text.Text = tostring(input) .. "  "
+				else
+					text.Text = "  " .. tostring(input) .. "  "
+				end
 			end
 
 			cfg.set_text = cfg.change_text
 
-			local function apply_image_mode(bool)
-				watermark_image.Visible = bool and watermark_image.Image ~= ""
-				text.Visible = not watermark_image.Visible
-				cfg.image_mode = watermark_image.Visible
-
-				if watermark_image.Visible then
+			local function update_outline_size()
+				if cfg.image_mode then
 					watermark_outline.AutomaticSize = Enum.AutomaticSize.None
-					watermark_outline.Size = dim2(0, 24, 0, 24)
+					watermark_outline.Size = dim2(0, math.max(24, image_offset + text.TextBounds.X + 6), 0, 24)
 				else
 					watermark_outline.AutomaticSize = Enum.AutomaticSize.X
 					watermark_outline.Size = dim2(0, 0, 0, 24)
 				end
+			end
+
+			text:GetPropertyChangedSignal("TextBounds"):Connect(update_outline_size)
+
+			local function apply_image_mode(bool)
+				watermark_image.Visible = bool and watermark_image.Image ~= ""
+				cfg.image_mode = watermark_image.Visible
+
+				text.Visible = true
+
+				if watermark_image.Visible then
+					text.Position = dim2(0, image_offset, 0, 1)
+				else
+					text.Position = dim2(0, -1, 0, 1)
+				end
+
+				cfg.change_text(cfg.text or cfg.default)
+				update_outline_size()
 			end
 
 			function cfg.set_image_label(properties)
@@ -1937,22 +1960,25 @@ local config_holder
 					properties = {Image = properties}
 				end
 
+				local requested_size = properties.Size
+
 				for property, value in next, properties do
 					watermark_image[property] = value
 				end
 
-				local side = cfg.image_size or 20
+				local side = cfg.image_size or 16
 
-				if properties.Size then
-					side = properties.Size.X.Offset > 0 and properties.Size.X.Offset or side
+				if requested_size and requested_size.X and requested_size.X.Offset > 0 then
+					side = requested_size.X.Offset
 				end
 
-				side = math.clamp(side, 1, 20)
+				side = math.clamp(side, 8, 20)
 
-				local offset = (20 - side) / 2
+				cfg.image_size = side
+				image_offset = 2 + side + 3
 
 				watermark_image.Size = dim2(0, side, 0, side)
-				watermark_image.Position = dim2(0, offset, 0, offset)
+				watermark_image.Position = dim2(0, 2, 0, (20 - side) / 2)
 
 				apply_image_mode(watermark_image.Image ~= "")
 
@@ -1987,9 +2013,10 @@ local config_holder
 				cfg.image_mode = false
 
 				text.Visible = true
+				text.Position = dim2(0, -1, 0, 1)
 
-				watermark_outline.AutomaticSize = Enum.AutomaticSize.X
-				watermark_outline.Size = dim2(0, 0, 0, 24)
+				cfg.change_text(cfg.text or cfg.default)
+				update_outline_size()
 
 				return cfg
 			end
@@ -1997,7 +2024,7 @@ local config_holder
 			cfg.image_label = watermark_image
 
 			function cfg.set_text(input)
-				cfg.remove_image()
+				cfg.default = input
 				cfg.change_text(input)
 			end
 
