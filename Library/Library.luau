@@ -63,7 +63,7 @@ local remove = table.remove
 local concat = table.concat
 
 local library = {
-	version = "scurvy-watermark-icon-text-v7",
+	version = "scurvy-watermark-icon-text-v8",
 	directory = "Scurvy",
 	folders = {
 		"/fonts",
@@ -1948,7 +1948,9 @@ local config_holder
 
 				if watermark_image.Visible then
 					text.Position = dim2(0, image_offset, 0, 1)
-					watermark_image.BackgroundTransparency = 1
+					-- subtle backing so dark logos are visible on the dark watermark
+					watermark_image.BackgroundTransparency = 0.25
+					watermark_image.BackgroundColor3 = rgb(220, 220, 220)
 				else
 					text.Position = dim2(0, -1, 0, 1)
 					watermark_image.BackgroundTransparency = 1
@@ -2013,9 +2015,24 @@ local config_holder
 				local uri = tostring(image)
 				cfg.image = uri
 				cfg.image_id = numeric_id or uri:match("rbxassetid://(%d+)")
+
+				-- Set both for compatibility across Roblox versions.
 				watermark_image.Image = uri
+				pcall(function()
+					if Content and Content.fromUri then
+						watermark_image.ImageContent = Content.fromUri(uri)
+					end
+				end)
 
 				apply_image_mode(true)
+
+				task.delay(2, function()
+					if cfg.image ~= uri then
+						return
+					end
+
+					print("[Scurvy] image loaded:", tostring(watermark_image.IsLoaded), "uri:", uri)
+				end)
 
 				return watermark_image
 			end
