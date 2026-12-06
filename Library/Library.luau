@@ -63,7 +63,7 @@ local remove = table.remove
 local concat = table.concat
 
 local library = {
-	version = "scurvy-watermark-icon-text-v12",
+	version = "scurvy-watermark-icon-text-v13",
 	directory = "Scurvy",
 	folders = {
 		"/fonts",
@@ -2001,9 +2001,18 @@ local config_holder
 
 				cfg.image = uri
 				watermark_image.BackgroundTransparency = 1
+				watermark_image.ImageTransparency = 0
 				watermark_image.Visible = true
 				watermark_image.Image = uri
 				apply_image_mode(true)
+
+				-- ensure it applies after layout/render
+				task.defer(function()
+					if cfg.image == uri then
+						watermark_image.Image = uri
+						watermark_image.Visible = true
+					end
+				end)
 
 				return watermark_image
 			end
