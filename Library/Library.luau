@@ -63,7 +63,6 @@ local remove = table.remove
 local concat = table.concat
 
 local library = {
-	version = "scurvy-watermark-icon-text-v13",
 	directory = "Scurvy",
 	folders = {
 		"/fonts",
@@ -1775,15 +1774,7 @@ local config_holder
 			visible = options.visible ~= false,
 			interval = options.interval or 1,
 			update = options.update,
-
-			image = options.image or options.image_id,
-			image_properties = options.image_properties or options.image_label,
-			image_size = options.image_size or 20,
-			api_version = 2,
 		}
-
-		cfg.image_size = math.clamp(cfg.image_size, 8, 20)
-		local image_offset = 2 + cfg.image_size + 3
 
 		local watermark_outline = library:create("Frame", {
 			Parent = sgui,
@@ -1829,18 +1820,6 @@ local config_holder
 				}
 			}) library:apply_theme(UIGradient, "contrast", "Color")
 
-			local watermark_image = library:create("ImageLabel", {
-				Parent = watermark_background,
-				Name = "",
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Size = dim2(0, cfg.image_size, 0, cfg.image_size),
-				Position = dim2(0, 2, 0, (20 - cfg.image_size) / 2),
-				Visible = false,
-				ZIndex = 2,
-				ScaleType = Enum.ScaleType.Fit,
-			})
-
 			local text = library:create("TextLabel", {
 				Parent = watermark_background,
 				Name = "",
@@ -1854,7 +1833,6 @@ local config_holder
 				BorderSizePixel = 0,
 				AutomaticSize = Enum.AutomaticSize.X,
 				TextSize = 12,
-				ZIndex = 2,
 				BackgroundColor3 = rgb(255, 255, 255)
 			})
 
@@ -1915,147 +1893,10 @@ local config_holder
 			end
 
 			function cfg.change_text(input)
-				cfg.text = input
-
-				if cfg.image_mode then
-					text.Text = tostring(input) .. "  "
-				else
-					text.Text = "  " .. tostring(input) .. "  "
-				end
+				text.Text = "  ".. input .."  "
 			end
 
 			cfg.set_text = cfg.change_text
-
-			local function update_outline_size()
-				if cfg.image_mode then
-					watermark_outline.AutomaticSize = Enum.AutomaticSize.None
-					watermark_outline.Size = dim2(0, math.max(24, image_offset + text.TextBounds.X + 6), 0, 24)
-				else
-					watermark_outline.AutomaticSize = Enum.AutomaticSize.X
-					watermark_outline.Size = dim2(0, 0, 0, 24)
-				end
-			end
-
-			text:GetPropertyChangedSignal("TextBounds"):Connect(update_outline_size)
-
-			local function apply_image_mode(bool)
-				local show = bool and cfg.image ~= nil and cfg.image ~= ""
-				cfg.image_mode = show
-				watermark_image.Visible = show
-				watermark_image.BackgroundTransparency = 1
-				text.Visible = true
-
-				if show then
-					text.Position = dim2(0, image_offset, 0, 1)
-				else
-					text.Position = dim2(0, -1, 0, 1)
-				end
-
-				cfg.change_text(cfg.text or cfg.default)
-				update_outline_size()
-			end
-
-			function cfg.set_image_label(properties)
-				properties = properties or {}
-
-				if type(properties) == "string" or type(properties) == "number" then
-					properties = {Image = properties}
-				end
-
-				local requested_size = properties.Size
-
-				if requested_size and requested_size.X and requested_size.X.Offset > 0 then
-					local side = math.clamp(requested_size.X.Offset, 8, 20)
-					cfg.image_size = side
-					image_offset = 2 + side + 3
-					watermark_image.Size = dim2(0, side, 0, side)
-					watermark_image.Position = dim2(0, 2, 0, (20 - side) / 2)
-				end
-
-				if properties.Image then
-					watermark_image.Image = tostring(properties.Image)
-				end
-
-				return watermark_image
-			end
-
-			function cfg.set_image(image, properties)
-				if image == nil or image == false or image == "" then
-					cfg.remove_image()
-					return watermark_image
-				end
-
-				if properties then
-					cfg.set_image_label(properties)
-				end
-
-				if type(image) == "number" then
-					image = "rbxassetid://" .. image
-				end
-
-				local uri = tostring(image)
-				local id = uri:match("^%d+$")
-				if id then
-					uri = "rbxassetid://" .. id
-				end
-
-				cfg.image = uri
-				watermark_image.BackgroundTransparency = 1
-				watermark_image.ImageTransparency = 0
-				watermark_image.Visible = true
-				watermark_image.Image = uri
-				apply_image_mode(true)
-
-				-- ensure it applies after layout/render
-				task.defer(function()
-					if cfg.image == uri then
-						watermark_image.Image = uri
-						watermark_image.Visible = true
-					end
-				end)
-
-				return watermark_image
-			end
-
-			-- Loads the image through Roblox thumbnails. Works for private/restricted
-			-- assets that a plain rbxassetid:// cannot load.
-			function cfg.set_thumbnail(image, size)
-				local id = tostring(image or ""):match("(%d+)")
-
-				if not id then
-					cfg.remove_image()
-
-					return watermark_image
-				end
-
-				size = math.clamp(tonumber(size) or 420, 16, 420)
-
-				return cfg.set_image(("rbxthumb://type=Asset&id=%s&w=%d&h=%d"):format(id, size, size))
-			end
-
-			cfg.set_image_thumbnail = cfg.set_thumbnail
-
-			function cfg.remove_image()
-				watermark_image.Image = ""
-				watermark_image.Visible = false
-				cfg.image = nil
-				cfg.image_mode = false
-
-				text.Visible = true
-				text.Position = dim2(0, -1, 0, 1)
-
-				cfg.change_text(cfg.text or cfg.default)
-				update_outline_size()
-
-				return cfg
-			end
-
-			cfg.image_label = watermark_image
-
-			function cfg.set_text(input)
-				cfg.default = input
-				cfg.change_text(input)
-			end
 
 			function cfg.set_visible(bool)
 				watermark_outline.Visible = bool
@@ -2066,15 +1907,7 @@ local config_holder
 
 				if options.text ~= nil then
 					cfg.default = options.text
-					cfg.set_text(options.text)
-				end
-
-				if options.thumbnail ~= nil or options.thumbnail_id ~= nil then
-					cfg.set_thumbnail(options.thumbnail or options.thumbnail_id, options.thumbnail_size)
-				elseif options.image ~= nil or options.image_id ~= nil then
-					cfg.set_image(options.image ~= nil and options.image or options.image_id, options.image_properties or options.image_label)
-				elseif options.image_properties ~= nil or options.image_label ~= nil then
-					cfg.set_image_label(options.image_properties or options.image_label)
+					cfg.change_text(options.text)
 				end
 
 				if options.visible ~= nil then
@@ -2104,12 +1937,6 @@ local config_holder
 				end
 
 				return cfg
-			end
-
-			if cfg.image then
-				cfg.set_image(cfg.image, cfg.image_properties)
-			elseif cfg.image_properties then
-				cfg.set_image_label(cfg.image_properties)
 			end
 
 			cfg.change_text(cfg.default)
