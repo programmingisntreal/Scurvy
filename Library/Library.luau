@@ -63,7 +63,7 @@ local remove = table.remove
 local concat = table.concat
 
 local library = {
-	version = "scurvy-watermark-icon-text-v5",
+	version = "scurvy-watermark-icon-text-v7",
 	directory = "Scurvy",
 	folders = {
 		"/fonts",
@@ -2001,46 +2001,21 @@ local config_holder
 					image = "rbxassetid://" .. image
 				end
 
+				local raw = tostring(image)
+				local numeric_id = raw:match("^(%d+)$")
+
+				if numeric_id then
+					image = "rbxassetid://" .. numeric_id
+				end
+
 				cfg.set_image_label(properties)
 
 				local uri = tostring(image)
-				local numeric_id = uri:match("^(%d+)$") or uri:match("rbxassetid://(%d+)")
-
-				-- For plain asset IDs, use the thumbnail CDN by default. It is more
-				-- reliable (works for Creator Store/private images too) than rbxassetid://.
-				if numeric_id and not uri:match("^rbxthumb://") then
-					uri = ("rbxthumb://type=Asset&id=%s&w=420&h=420"):format(numeric_id)
-				end
-
 				cfg.image = uri
-				cfg.image_id = numeric_id
+				cfg.image_id = numeric_id or uri:match("rbxassetid://(%d+)")
 				watermark_image.Image = uri
 
 				apply_image_mode(true)
-
-				-- If the thumbnail URI didn't load, retry once with the direct asset id.
-				if numeric_id then
-					local requested_uri = uri
-
-					task.delay(2, function()
-						if cfg.image ~= requested_uri then
-							return
-						end
-
-						if watermark_image.IsLoaded then
-							return
-						end
-
-						local fallback = ("rbxassetid://%s"):format(numeric_id)
-
-						if requested_uri == fallback then
-							fallback = ("rbxthumb://type=Asset&id=%s&w=420&h=420"):format(numeric_id)
-						end
-
-						cfg.image = fallback
-						watermark_image.Image = fallback
-					end)
-				end
 
 				return watermark_image
 			end
