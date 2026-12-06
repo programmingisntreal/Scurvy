@@ -1833,13 +1833,11 @@ local config_holder
 				Parent = watermark_background,
 				Name = "",
 				BackgroundTransparency = 1,
-				BackgroundColor3 = rgb(255, 255, 255),
 				BorderSizePixel = 0,
 				Size = dim2(0, cfg.image_size, 0, cfg.image_size),
 				Position = dim2(0, 2, 0, (20 - cfg.image_size) / 2),
 				Visible = false,
 				ZIndex = 2,
-				Image = "",
 				ScaleType = Enum.ScaleType.Fit,
 			})
 
@@ -1941,17 +1939,17 @@ local config_holder
 			text:GetPropertyChangedSignal("TextBounds"):Connect(update_outline_size)
 
 			local function apply_image_mode(bool)
-				watermark_image.Visible = bool and cfg.image ~= nil and cfg.image ~= ""
-				cfg.image_mode = watermark_image.Visible
-
+				local show = bool and cfg.image ~= nil and cfg.image ~= ""
+				cfg.image_mode = show
+				watermark_image.Visible = show
+				watermark_image.BackgroundTransparency = 1
 				text.Visible = true
 
-				if watermark_image.Visible then
+				if show then
 					text.Position = dim2(0, image_offset, 0, 1)
 				else
 					text.Position = dim2(0, -1, 0, 1)
 				end
-				watermark_image.BackgroundTransparency = 1
 
 				cfg.change_text(cfg.text or cfg.default)
 				update_outline_size()
@@ -2002,8 +2000,9 @@ local config_holder
 				end
 
 				cfg.image = uri
-				watermark_image.Image = uri
 				watermark_image.BackgroundTransparency = 1
+				watermark_image.Visible = true
+				watermark_image.Image = uri
 				apply_image_mode(true)
 
 				return watermark_image
