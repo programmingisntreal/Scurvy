@@ -63,7 +63,7 @@ local remove = table.remove
 local concat = table.concat
 
 local library = {
-	version = "scurvy-watermark-icon-text-v2",
+	version = "scurvy-watermark-icon-text-v3",
 	directory = "Scurvy",
 	folders = {
 		"/fonts",
@@ -1837,9 +1837,9 @@ local config_holder
 				Size = dim2(0, cfg.image_size, 0, cfg.image_size),
 				Position = dim2(0, 2, 0, (20 - cfg.image_size) / 2),
 				Visible = false,
-				ZIndex = 1,
+				ZIndex = 2,
 				Image = "",
-				ScaleType = Enum.ScaleType.Stretch,
+				ScaleType = Enum.ScaleType.Fit,
 			})
 
 			local text = library:create("TextLabel", {
@@ -1940,15 +1940,19 @@ local config_holder
 			text:GetPropertyChangedSignal("TextBounds"):Connect(update_outline_size)
 
 			local function apply_image_mode(bool)
-				watermark_image.Visible = bool and watermark_image.Image ~= ""
+				watermark_image.Visible = bool and cfg.image ~= nil and cfg.image ~= ""
 				cfg.image_mode = watermark_image.Visible
 
 				text.Visible = true
 
 				if watermark_image.Visible then
 					text.Position = dim2(0, image_offset, 0, 1)
+					-- light backing so dark/transparent logos remain visible on the dark watermark
+					watermark_image.BackgroundTransparency = 0.15
+					watermark_image.BackgroundColor3 = rgb(255, 255, 255)
 				else
 					text.Position = dim2(0, -1, 0, 1)
+					watermark_image.BackgroundTransparency = 1
 				end
 
 				cfg.change_text(cfg.text or cfg.default)
@@ -2000,17 +2004,27 @@ local config_holder
 
 				cfg.set_image_label(properties)
 
-				watermark_image.Image = tostring(image)
-				cfg.image = watermark_image.Image
+				local uri = tostring(image)
+				local numeric_id = uri:match("^(%d+)$") or uri:match("rbxassetid://(%d+)")
+
+				-- For plain asset IDs, use the thumbnail CDN by default. It is more
+				-- reliable (works for Creator Store/private images too) than rbxassetid://.
+				if numeric_id and not uri:match("^rbxthumb://") then
+					uri = ("rbxthumb://type=Asset&id=%s&w=420&h=420"):format(numeric_id)
+				end
+
+				cfg.image = uri
+				cfg.image_id = numeric_id
+				watermark_image.Image = uri
 
 				apply_image_mode(true)
 
-				-- If a direct asset id cannot load (private/restricted), retry once
-				-- through the thumbnail CDN so the icon still shows.
-				local requested = watermark_image.Image
-				if requested:match("^rbxassetid://%d+") then
+				-- If the thumbnail URI didn't load, retry once with the direct asset id.
+				if numeric_id then
+					local requested_uri = uri
+
 					task.delay(2, function()
-						if watermark_image.Image ~= requested then
+						if cfg.image ~= requested_uri then
 							return
 						end
 
@@ -2018,10 +2032,14 @@ local config_holder
 							return
 						end
 
-						local id = requested:match("%d+")
+						local fallback = ("rbxassetid://%s"):format(numeric_id)
 
-						watermark_image.Image = ("rbxthumb://type=Asset&id=%s&w=420&h=420"):format(id)
-						cfg.image = watermark_image.Image
+						if requested_uri == fallback then
+							fallback = ("rbxthumb://type=Asset&id=%s&w=420&h=420"):format(numeric_id)
+						end
+
+						cfg.image = fallback
+						watermark_image.Image = fallback
 					end)
 				end
 
@@ -2031,7 +2049,7 @@ local config_holder
 			-- Loads the image through Roblox thumbnails. Works for private/restricted
 			-- assets that a plain rbxassetid:// cannot load.
 			function cfg.set_thumbnail(image, size)
-				local id = tostring(image or ""):match("%d+")
+				local id = tostring(image or ""):match("(%d+)")
 
 				if not id then
 					cfg.remove_image()
@@ -2039,7 +2057,7 @@ local config_holder
 					return watermark_image
 				end
 
-				size = math.clamp(tonumber(size) or 150, 16, 420)
+				size = math.clamp(tonumber(size) or 420, 16, 420)
 
 				return cfg.set_image(("rbxthumb://type=Asset&id=%s&w=%d&h=%d"):format(id, size, size))
 			end
