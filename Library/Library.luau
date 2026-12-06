@@ -63,7 +63,7 @@ local remove = table.remove
 local concat = table.concat
 
 local library = {
-	version = "scurvy-watermark-icon-text-v8",
+	version = "scurvy-watermark-icon-text-v9",
 	directory = "Scurvy",
 	folders = {
 		"/fonts",
@@ -1970,7 +1970,9 @@ local config_holder
 				local requested_size = properties.Size
 
 				for property, value in next, properties do
-					watermark_image[property] = value
+					pcall(function()
+						watermark_image[property] = value
+					end)
 				end
 
 				local side = cfg.image_size or 20
@@ -1987,52 +1989,34 @@ local config_holder
 				watermark_image.Size = dim2(0, side, 0, side)
 				watermark_image.Position = dim2(0, 2, 0, (20 - side) / 2)
 
-				apply_image_mode(watermark_image.Image ~= "")
-
 				return watermark_image
 			end
 
 			function cfg.set_image(image, properties)
 				if image == nil or image == false or image == "" then
 					cfg.remove_image()
-
 					return watermark_image
+				end
+
+				if properties then
+					cfg.set_image_label(properties)
 				end
 
 				if type(image) == "number" then
 					image = "rbxassetid://" .. image
 				end
 
-				local raw = tostring(image)
-				local numeric_id = raw:match("^(%d+)$")
-
-				if numeric_id then
-					image = "rbxassetid://" .. numeric_id
+				local uri = tostring(image)
+				local id = uri:match("^%d+$")
+				if id then
+					uri = "rbxassetid://" .. id
 				end
 
-				cfg.set_image_label(properties)
-
-				local uri = tostring(image)
 				cfg.image = uri
-				cfg.image_id = numeric_id or uri:match("rbxassetid://(%d+)")
-
-				-- Set both for compatibility across Roblox versions.
 				watermark_image.Image = uri
-				pcall(function()
-					if Content and Content.fromUri then
-						watermark_image.ImageContent = Content.fromUri(uri)
-					end
-				end)
-
+				watermark_image.Visible = true
+				cfg.image_mode = true
 				apply_image_mode(true)
-
-				task.delay(2, function()
-					if cfg.image ~= uri then
-						return
-					end
-
-					print("[Scurvy] image loaded:", tostring(watermark_image.IsLoaded), "uri:", uri)
-				end)
 
 				return watermark_image
 			end
