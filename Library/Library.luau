@@ -63,7 +63,7 @@ local remove = table.remove
 local concat = table.concat
 
 local library = {
-	version = "scurvy-watermark-icon-text-v11",
+	version = "scurvy-watermark-icon-text-v12",
 	directory = "Scurvy",
 	folders = {
 		"/fonts",
