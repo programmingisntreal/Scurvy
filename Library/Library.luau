@@ -63,7 +63,7 @@ local remove = table.remove
 local concat = table.concat
 
 local library = {
-	version = "scurvy-watermark-icon-text-v9",
+	version = "scurvy-watermark-icon-text-v11",
 	directory = "Scurvy",
 	folders = {
 		"/fonts",
@@ -1948,13 +1948,10 @@ local config_holder
 
 				if watermark_image.Visible then
 					text.Position = dim2(0, image_offset, 0, 1)
-					-- subtle backing so dark logos are visible on the dark watermark
-					watermark_image.BackgroundTransparency = 0.25
-					watermark_image.BackgroundColor3 = rgb(220, 220, 220)
 				else
 					text.Position = dim2(0, -1, 0, 1)
-					watermark_image.BackgroundTransparency = 1
 				end
+				watermark_image.BackgroundTransparency = 1
 
 				cfg.change_text(cfg.text or cfg.default)
 				update_outline_size()
@@ -1969,25 +1966,17 @@ local config_holder
 
 				local requested_size = properties.Size
 
-				for property, value in next, properties do
-					pcall(function()
-						watermark_image[property] = value
-					end)
-				end
-
-				local side = cfg.image_size or 20
-
 				if requested_size and requested_size.X and requested_size.X.Offset > 0 then
-					side = requested_size.X.Offset
+					local side = math.clamp(requested_size.X.Offset, 8, 20)
+					cfg.image_size = side
+					image_offset = 2 + side + 3
+					watermark_image.Size = dim2(0, side, 0, side)
+					watermark_image.Position = dim2(0, 2, 0, (20 - side) / 2)
 				end
 
-				side = math.clamp(side, 8, 20)
-
-				cfg.image_size = side
-				image_offset = 2 + side + 3
-
-				watermark_image.Size = dim2(0, side, 0, side)
-				watermark_image.Position = dim2(0, 2, 0, (20 - side) / 2)
+				if properties.Image then
+					watermark_image.Image = tostring(properties.Image)
+				end
 
 				return watermark_image
 			end
@@ -2014,8 +2003,7 @@ local config_holder
 
 				cfg.image = uri
 				watermark_image.Image = uri
-				watermark_image.Visible = true
-				cfg.image_mode = true
+				watermark_image.BackgroundTransparency = 1
 				apply_image_mode(true)
 
 				return watermark_image
